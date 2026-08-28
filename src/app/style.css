@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  /* Adicionando a animação personalizada aqui */
+  @keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  
+  --animate-spin-slow: spin-slow 12s linear infinite;
+}
+
+:root {
+  --background: #0b0b0d; 
+  --foreground: #ffffff;
+}
+
+body {
+  color: var(--foreground);
+  background-color: var(--background) !important;
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  margin: 0;
+}
+
+/* Efeito de vidro suave */
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Scrollbar invisível mas funcional */
+::-webkit-scrollbar {
+  width: 0px;
+}
+/* Remove qualquer contorno azul estranho em botões */
+*:focus {
+  outline: none;
+}
+
+/* Reset de links para o Dashboard */
+a {
+  text-decoration: none !important;
+  color: inherit !important;
+}
+
+/* Scrollbar para a Jukebox */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
