@@ -1,7 +1,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Music, PlayCircle, BookOpen, User, GraduationCap, ChevronRight, Sparkles } from "lucide-react";
+import { Music, PlayCircle, BookOpen, GraduationCap, ChevronRight, Sparkles, UserRound } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
 
 export default async function DashboardPage() {
@@ -73,14 +73,16 @@ export default async function DashboardPage() {
           </Link>
           
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-3 bg-white/[0.03] border border-white/[0.08] pl-1.5 pr-3 py-1 rounded-xl">
-              <div className="w-6 h-6 bg-purple-500/20 rounded-full flex items-center justify-center">
-                <User className="w-3.5 h-3.5 text-purple-400" />
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-gray-300">
-                {profile?.nome?.split(' ')[0]} <span className="text-gray-600 ml-1">({profile?.role})</span>
+            <Link
+              href="/perfil"
+              className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 text-[10px] font-bold text-gray-300 transition hover:border-purple-500/30 hover:bg-purple-500/10 hover:text-white"
+              title="Abrir meu perfil"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-500/15">
+                <UserRound className="h-3.5 w-3.5 text-purple-300" />
               </span>
-            </div>
+              <span className="hidden sm:inline">{profile?.nome?.split(' ')[0] || "Perfil"}</span>
+            </Link>
             <LogoutButton compact />
           </div>
         </div>

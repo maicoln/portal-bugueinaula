@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Loader2, Mail, Send, Sparkles, AlertCircle } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { getAuthEmailErrorMessage } from "@/utils/supabase/auth-errors";
 
 export default function EsqueciSenhaPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -20,7 +21,11 @@ export default function EsqueciSenhaPage() {
     try {
       const redirectTo = `${window.location.origin}/auth/callback?next=/redefinir-senha`;
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
-      if (resetError) throw resetError;
+      if (resetError) {
+        throw new Error(
+          getAuthEmailErrorMessage(resetError, "Não foi possível enviar o e-mail de recuperação."),
+        );
+      }
       setSent(true);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Não foi possível enviar o e-mail de recuperação.");

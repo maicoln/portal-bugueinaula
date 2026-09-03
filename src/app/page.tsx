@@ -7,6 +7,7 @@ import {
   Radio,
   Sparkles,
   Users,
+  UserRound,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import LogoutButton from "@/components/LogoutButton";
@@ -69,7 +70,19 @@ export default async function Home() {
               {user ? "Painel" : "Entrar"}
             </Link>
 
-            {user && <LogoutButton compact className="!h-8 !w-8 !rounded-lg" />}
+            {user && (
+              <>
+                <Link
+                  href="/perfil"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-400 transition hover:border-purple-500/30 hover:text-purple-300"
+                  aria-label="Abrir perfil"
+                  title="Meu perfil"
+                >
+                  <UserRound className="h-3.5 w-3.5" />
+                </Link>
+                <LogoutButton compact className="!h-8 !w-8 !rounded-lg" />
+              </>
+            )}
           </div>
         </div>
       </nav>

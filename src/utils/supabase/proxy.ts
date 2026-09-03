@@ -26,7 +26,8 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const isProtectedRoute =
     request.nextUrl.pathname.startsWith("/dashboard") ||
-    request.nextUrl.pathname.startsWith("/jukebox");
+    request.nextUrl.pathname.startsWith("/jukebox") ||
+    request.nextUrl.pathname.startsWith("/perfil");
 
   if (isProtectedRoute && !data?.claims) {
     const loginUrl = request.nextUrl.clone();

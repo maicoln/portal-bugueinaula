@@ -65,3 +65,25 @@ O projeto não precisa de configuração especial de build: a Vercel detecta Nex
 A integração usa `@supabase/ssr`. O arquivo `src/proxy.ts` renova a sessão para manter os cookies de autenticação sincronizados entre navegador e Server Components.
 
 O logout está disponível nas telas autenticadas e encerra a sessão no Supabase antes de redirecionar para `/login`.
+
+## Perfil e alteração de senha
+
+A rota autenticada `/perfil` exibe nome, e-mail, perfil de acesso, RA (quando disponível) e data de criação da conta.
+
+A alteração de senha exige a **senha atual**. O formulário primeiro reautentica o usuário com `signInWithPassword` e somente depois chama `updateUser` para salvar a nova senha.
+
+## Conteúdos por semana e código-fonte (v5)
+
+A v5 adiciona três campos à tabela `contents`:
+
+- `semana`: número da semana usada para agrupar o mural da disciplina;
+- `codigo_fonte`: trecho de código opcional;
+- `linguagem_codigo`: linguagem exibida junto do código.
+
+Antes de usar a publicação de conteúdos da v5 em produção, abra **Supabase > SQL Editor** e execute o arquivo:
+
+```text
+supabase/migrations/20260903_contents_week_and_source_code.sql
+```
+
+A migração é segura para ser executada uma vez e mantém os conteúdos antigos na **Semana 1**. Depois dela, professores podem escolher a semana ao publicar e selecionar a categoria **Código fonte**, informando também a linguagem e o código.

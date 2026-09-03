@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { Loader2, AlertCircle, Sparkles, Mail, Lock, LogIn, ArrowRight, ArrowLeft } from "lucide-react";
+import { Loader2, AlertCircle, Sparkles, Mail, Lock, ArrowRight, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -91,6 +91,9 @@ export default function LoginPage() {
                 <label className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider text-gray-500">
                   <Lock className="h-3 w-3 text-purple-400" /> Senha
                 </label>
+                <Link href="/esqueci-senha" className="text-[10px] font-bold text-purple-400 transition hover:text-purple-300">
+                  Esqueci minha senha
+                </Link>
               </div>
               <input
                 type="password"
@@ -102,16 +105,13 @@ export default function LoginPage() {
                 onChange={(e) => setSenha(e.target.value)}
               />
             </div>
-            <Link href="/esqueci-senha" className="text-[10px] font-bold text-purple-400 transition hover:text-purple-300">
-                  Esqueci minha senha
-                </Link>
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-[10px] font-black uppercase tracking-wider text-black transition hover:bg-purple-500 hover:text-white disabled:opacity-50"
+              className="relative mt-1 flex h-10 w-full items-center justify-center rounded-lg bg-white px-10 text-[10px] font-black uppercase tracking-[0.12em] text-black transition hover:bg-purple-500 hover:text-white disabled:opacity-50"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><LogIn className="h-4 w-4" /> Entrar no portal <ArrowRight className="h-4 w-4" /></>}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Entrar <ArrowRight className="absolute right-3.5 h-4 w-4" /></>}
             </button>
           </form>
         </div>

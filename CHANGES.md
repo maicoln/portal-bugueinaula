@@ -31,3 +31,23 @@
 - Endpoint de inclusão da Jukebox usa o usuário autenticado.
 - Corrigida inconsistência do status do histórico da Jukebox (`tocada`).
 - Metadata global atualizada.
+
+
+## v4 - Tratamento de limites de e-mail
+
+- Cadastro agora traduz erros de rate limit do Supabase para uma mensagem clara em português.
+- Recuperação de senha usa o mesmo tratamento para limite de e-mails e excesso de requisições.
+- Adicionado tratamento para o caso em que o SMTP padrão do Supabase recusa endereços públicos.
+- Para produção, continua sendo necessário configurar um SMTP próprio no painel do Supabase.
+
+## v5
+
+- Adicionada a tela autenticada `/perfil` com informações da conta.
+- Alteração de senha agora exige confirmação da senha atual via reautenticação no Supabase.
+- Adicionado acesso ao perfil pelo Dashboard e pela Home autenticada.
+- Corrigido o botão de login: altura menor, apenas um ícone direcional e texto mais compacto.
+- Conteúdos agora possuem classificação explícita por semana e o mural agrupa os materiais em seções semanais.
+- Adicionada a categoria `Código fonte`, com linguagem e editor de código dedicado.
+- A visualização do conteúdo exibe a semana e renderiza o código em bloco monoespaçado.
+- Adicionada migração SQL `20260903_contents_week_and_source_code.sql` para os novos campos da tabela `contents`.
+- `/perfil` incluído entre as rotas protegidas pelo Proxy do Next.js.

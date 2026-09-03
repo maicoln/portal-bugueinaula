@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { Loader2, AlertCircle, CheckCircle2, Sparkles, UserPlus, Mail, Lock, Fingerprint, ArrowRight, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { getAuthEmailErrorMessage } from "@/utils/supabase/auth-errors";
 
 export default function CadastroPage() {
   const [nome, setNome] = useState("");
@@ -31,7 +32,11 @@ export default function CadastroPage() {
         password: senha,
         options: { data: { nome, role: "estudante", ra } },
       });
-      if (signUpError) throw new Error(signUpError.message);
+      if (signUpError) {
+        throw new Error(
+          getAuthEmailErrorMessage(signUpError, "Não foi possível concluir o cadastro. Tente novamente."),
+        );
+      }
       setSuccess(true);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Ocorreu um erro ao tentar cadastrar.");
