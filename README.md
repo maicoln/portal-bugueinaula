@@ -87,3 +87,19 @@ supabase/migrations/20260903_contents_week_and_source_code.sql
 ```
 
 A migração é segura para ser executada uma vez e mantém os conteúdos antigos na **Semana 1**. Depois dela, professores podem escolher a semana ao publicar e selecionar a categoria **Código fonte**, informando também a linguagem e o código.
+
+## Jukebox (v6)
+
+Pressione Play uma vez para iniciar a fila. A próxima faixa é carregada automaticamente quando a atual termina ou quando se avança durante a reprodução. O botão Pausar interrompe a reprodução. Se o navegador bloquear autoplay, pressione Play novamente. Vídeos indisponíveis ou que fiquem 30 segundos sem progresso durante uma tentativa de reprodução são ignorados com aviso. Falhas de conexão/API podem exigir Play ou Reconectar YouTube. O player incorpora o vídeo do YouTube visivelmente.
+
+A v6 usa os mesmos campos e status da fila existentes; não exige nova migração. Faixas ignoradas usam o status `tocada` e, portanto, constam no histórico como as faixas avançadas manualmente. A migração de conteúdos da v5 continua necessária caso ainda não tenha sido aplicada.
+
+### Validação
+
+```bash
+npm ci
+node --test tests/jukebox.test.cjs
+npm run build
+```
+
+Após o deploy de preview, teste com uma turma real: duas músicas válidas consecutivas; uma música indisponível seguida de uma válida; pausa e retomada; botão Próxima; inclusão de pedidos durante a reprodução; alternância entre turmas; e link de recuperação abaixo da senha. A reprodução depende das permissões de incorporação do vídeo, do navegador e das políticas de acesso (RLS) do Supabase. Os testes automatizados são simulações, não substituem esses testes em navegador.

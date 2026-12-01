@@ -2,179 +2,164 @@
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { 
-  Play, Pause, SkipForward, Music, 
-  Sparkles, ArrowLeft, ListMusic, 
-  History, Users, Clock, CheckCircle2, ChevronDown 
-} from "lucide-react";
+import { Play, Pause, SkipForward, Music, ArrowLeft, ListMusic, History, Users, Clock, CheckCircle2, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import LogoutButton from "@/components/LogoutButton";
+import { getYouTubeId } from "./playback";
+import { useYouTubePlayer } from "./YouTubePlayer";
+
+type Track = { id: string; titulo: string; link_youtube: string; class_id: string };
+type Turma = { id: string; nome: string };
 
 export default function PlayerPage() {
-  const [mounted, setMounted] = useState(false);
+  // Intenção de continuar a fila, independente dos estados de buffering do YouTube.
   const [isPlaying, setIsPlaying] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [turmas, setTurmas] = useState<any[]>([]);
+  const [turmas, setTurmas] = useState<Turma[]>([]);
   const [turmaSelecionada, setTurmaSelecionada] = useState("");
-  const [musicaAtual, setMusicaAtual] = useState<any>(null);
-  const [proximasMusicas, setProximasMusicas] = useState<any[]>([]);
-  const [historico, setHistorico] = useState<any[]>([]);
-  
-  const [progress, setProgress] = useState(0);
-  const [currentTime, setCurrentTime] = useState("0:00");
-  const [duration, setDuration] = useState("0:00");
-  
+  const [musicaAtual, setMusicaAtual] = useState<Track | null>(null);
+  const [proximasMusicas, setProximasMusicas] = useState<Track[]>([]);
+  const [historico, setHistorico] = useState<Track[]>([]);
+  const [notice, setNotice] = useState("");
+  const [advancing, setAdvancing] = useState(false);
   const supabase = useMemo(() => createClient(), []);
-  const playerRef = useRef<any>(null);
+  const classRef = useRef("");
+  const currentRef = useRef<Track | null>(null);
+  const requestRef = useRef(0);
+  const transitionRef = useRef<{ classId: string; trackId: string } | null>(null);
 
-  const getYouTubeId = (url: string) => {
-    if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-    const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // 1. Carregar Turmas Iniciais
-  useEffect(() => {
-    setMounted(true);
-    const carregarTurmas = async () => {
-      const { data } = await supabase.from("classes").select("*");
-      if (data && data.length > 0) {
-        setTurmas(data);
-        setTurmaSelecionada(data[0].id);
-      }
-    };
-    carregarTurmas();
-  }, []);
-
-  // 2. API do YouTube e Lógica de Progresso
-  useEffect(() => {
-    if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = "https://www.youtube.com/iframe_api";
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag.parentNode?.insertBefore(tag, firstScriptTag);
-    }
-
-    const interval = setInterval(() => {
-      if (playerRef.current && isPlaying && playerRef.current.getCurrentTime) {
-        const current = playerRef.current.getCurrentTime();
-        const total = playerRef.current.getDuration();
-        if (total > 0) {
-          setProgress((current / total) * 100);
-          setCurrentTime(formatTime(current));
-          setDuration(formatTime(total));
-        }
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isPlaying]);
-
-  // 3. Função para carregar a fila
   const carregarDadosTurma = useCallback(async (classId: string) => {
-    if (!classId) return;
-    
-    const { data: fila } = await supabase
-      .from("jukebox_queue")
-      .select("*")
-      .eq("class_id", classId)
-      .eq("status", "pendente")
-      .order("created_at", { ascending: true });
-
-    const { data: tocadas } = await supabase
-      .from("jukebox_queue")
-      .select("*")
-      .eq("class_id", classId)
-      .eq("status", "tocada")
-      .order("created_at", { ascending: false })
-      .limit(3);
-
-    if (fila && fila.length > 0) {
-      setMusicaAtual(fila[0]);
-      setProximasMusicas(fila.slice(1, 5));
-    } else {
-      setMusicaAtual(null);
-      setProximasMusicas([]);
+    const request = ++requestRef.current;
+    try {
+      const [fila, tocadas] = await Promise.all([
+        supabase.from("jukebox_queue").select("*").eq("class_id", classId).eq("status", "pendente").order("created_at", { ascending: true }).order("id", { ascending: true }),
+        supabase.from("jukebox_queue").select("*").eq("class_id", classId).eq("status", "tocada").order("created_at", { ascending: false }).limit(3),
+      ]);
+      // Ignora respostas atrasadas de uma turma anterior ou de uma consulta anterior.
+      if (classRef.current !== classId || request !== requestRef.current) return false;
+      if (fila.error) throw fila.error;
+      const tracks = (fila.data ?? []) as Track[];
+      currentRef.current = tracks[0] ?? null;
+      setMusicaAtual(currentRef.current);
+      if (!currentRef.current) setIsPlaying(false);
+      setProximasMusicas(tracks.slice(1, 5));
+      if (!tocadas.error) setHistorico((tocadas.data ?? []) as Track[]);
+      return true;
+    } catch (error) {
+      if (classRef.current === classId && request === requestRef.current) {
+        console.error("Erro ao carregar fila:", error);
+        setNotice("Não foi possível atualizar a fila. Verifique a conexão.");
+      }
+      return false;
     }
-    if (tocadas) setHistorico(tocadas);
+  }, [supabase]);
+
+  const selecionarTurma = useCallback((classId: string) => {
+    if (classRef.current === classId) return;
+    classRef.current = classId;
+    currentRef.current = null;
+    ++requestRef.current;
+    transitionRef.current = null;
+    setAdvancing(false);
+    setIsPlaying(false);
+    setMusicaAtual(null);
+    setProximasMusicas([]);
+    setHistorico([]);
+    setNotice("");
+    setTurmaSelecionada(classId);
   }, []);
 
-  // 4. REALTIME: Escutar pedidos de música ao vivo
+  useEffect(() => {
+    let active = true;
+    async function carregarTurmas() {
+      const { data, error } = await supabase.from("classes").select("*");
+      if (!active) return;
+      if (error) { setNotice("Não foi possível carregar as turmas."); return; }
+      const classes = (data ?? []) as Turma[];
+      setTurmas(classes);
+      const requested = new URLSearchParams(window.location.search).get("class");
+      if (classes.length) selecionarTurma(classes.find(t => t.id === requested)?.id ?? classes[0].id);
+    }
+    void carregarTurmas();
+    return () => { active = false; };
+  }, [supabase, selecionarTurma]);
+
   useEffect(() => {
     if (!turmaSelecionada) return;
-    
-    carregarDadosTurma(turmaSelecionada);
+    void carregarDadosTurma(turmaSelecionada);
+    const channel = supabase.channel(`fila_${turmaSelecionada}`).on(
+      "postgres_changes", { event: "*", schema: "public", table: "jukebox_queue", filter: `class_id=eq.${turmaSelecionada}` },
+      () => { if (classRef.current === turmaSelecionada && !transitionRef.current) void carregarDadosTurma(turmaSelecionada); },
+    ).subscribe(status => {
+      if (status === "SUBSCRIBED" && classRef.current === turmaSelecionada && !transitionRef.current) void carregarDadosTurma(turmaSelecionada);
+    });
+    // Atualiza também sem Realtime (por exemplo, após reconexão).
+    const poll = setInterval(() => {
+      if (classRef.current === turmaSelecionada && !transitionRef.current) void carregarDadosTurma(turmaSelecionada);
+    }, 10_000);
+    return () => { clearInterval(poll); void supabase.removeChannel(channel); };
+  }, [turmaSelecionada, carregarDadosTurma, supabase]);
 
-    const channel = supabase
-      .channel(`fila_${turmaSelecionada}`)
-      .on(
-        "postgres_changes",
-        { 
-          event: "*", 
-          schema: "public", 
-          table: "jukebox_queue",
-          filter: `class_id=eq.${turmaSelecionada}`
-        },
-        () => {
-          carregarDadosTurma(turmaSelecionada);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [turmaSelecionada, carregarDadosTurma]);
-
-  // 5. Gerenciar o Player de Vídeo
-  useEffect(() => {
-    const videoId = getYouTubeId(musicaAtual?.link_youtube);
-    if (videoId && window.YT && window.YT.Player) {
-      if (playerRef.current) playerRef.current.destroy();
-
-      playerRef.current = new window.YT.Player('youtube-player', {
-        height: '0', width: '0', videoId: videoId,
-        playerVars: { 
-          autoplay: isPlaying ? 1 : 0, 
-          controls: 0,
-          disablekb: 1
-        },
-        events: {
-          onReady: (event: any) => { if (isPlaying) event.target.playVideo(); },
-          onStateChange: (event: any) => {
-            if (event.data === window.YT.PlayerState.ENDED) proximaMusica();
-          }
-        }
-      });
+  const proximaMusica = useCallback(async (trackId: string, reason?: string) => {
+    const track = currentRef.current;
+    const classId = classRef.current;
+    if (!track || track.id !== trackId || transitionRef.current) return;
+    const transition = { classId, trackId };
+    transitionRef.current = transition;
+    ++requestRef.current; // descarta leituras da fila iniciadas antes do avanço
+    setAdvancing(true);
+    if (reason) setNotice(`Faixa ignorada: ${track.titulo}. ${reason}`);
+    try {
+      // Mantém o status existente para não exigir alteração no banco.
+      const { error } = await supabase.from("jukebox_queue").update({ status: "tocada" })
+        .eq("id", trackId).eq("class_id", classId).eq("status", "pendente");
+      if (error) throw error;
+      if (transitionRef.current !== transition) return;
+      const refreshed = await carregarDadosTurma(classId);
+      if (transitionRef.current !== transition) return;
+      if (!refreshed || currentRef.current?.id === trackId) throw new Error("A fila não avançou.");
+      // Não desliga isPlaying: a próxima faixa começa automaticamente.
+    } catch (error) {
+      if (transitionRef.current === transition) {
+        console.error("Erro ao avançar faixa:", error);
+        setIsPlaying(false);
+        setNotice("Não foi possível avançar a fila. Verifique a conexão e as permissões; pressione Próxima para tentar novamente.");
+      }
+    } finally {
+      if (transitionRef.current === transition) {
+        transitionRef.current = null;
+        setAdvancing(false);
+      }
     }
-  }, [musicaAtual]);
+  }, [supabase, carregarDadosTurma]);
 
-  useEffect(() => {
-    if (playerRef.current?.playVideo) {
-      isPlaying ? playerRef.current.playVideo() : playerRef.current.pauseVideo();
-    }
-  }, [isPlaying]);
-
-  const proximaMusica = async () => {
-    if (!musicaAtual) return;
-    setIsPlaying(false);
-    setProgress(0);
-    const { error } = await supabase.from("jukebox_queue").update({ status: "tocada" }).eq("id", musicaAtual.id);
-    if (!error) setTimeout(() => carregarDadosTurma(turmaSelecionada), 400);
-  };
-
-  if (!mounted) return null;
   const videoId = getYouTubeId(musicaAtual?.link_youtube);
+  const { hostRef, ready, playing, progress, currentTime, duration, setPlayback, suspendCurrent, reconnect } = useYouTubePlayer({
+    track: musicaAtual ? { id: musicaAtual.id, videoId } : null,
+    wantsPlayback: isPlaying,
+    onPlaybackChange: setIsPlaying,
+    onEnded: proximaMusica,
+    onUnavailable: proximaMusica,
+    onNotice: setNotice,
+  });
+
+  function togglePlayback() {
+    if (!musicaAtual || advancing) return;
+    const next = !isPlaying;
+    if (next) setNotice("");
+    setIsPlaying(next);
+    // Chamada síncrona dentro do clique para respeitar as políticas de autoplay.
+    setPlayback(next);
+  }
+
+  function skipCurrent() {
+    if (!musicaAtual || advancing) return;
+    suspendCurrent(); // pausa apenas o vídeo atual, preserva a intenção de tocar a fila
+    void proximaMusica(musicaAtual.id);
+  }
 
   return (
-    <div className="h-screen bg-[#0b0b0d] text-white flex flex-col p-4 sm:p-5 overflow-hidden relative">
+    <div className="min-h-screen lg:h-screen bg-[#0b0b0d] text-white flex flex-col p-4 sm:p-5 relative">
       <header className="flex justify-between items-center mb-4 z-50 shrink-0">
         <Link href="/dashboard" className="flex items-center gap-2 text-[9px] font-black tracking-[0.3em] text-gray-500 hover:text-white uppercase">
           <ArrowLeft className="w-4 h-4" /> Voltar
@@ -201,7 +186,7 @@ export default function PlayerPage() {
               {turmas.map((t) => (
                 <button
                   key={t.id}
-                  onClick={() => { setTurmaSelecionada(t.id); setIsDropdownOpen(false); }}
+                  onClick={() => { if (t.id !== turmaSelecionada) { suspendCurrent(); selecionarTurma(t.id); } setIsDropdownOpen(false); }}
                   className={`w-full text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest hover:bg-purple-600 hover:text-white transition-colors border-b border-white/5 last:border-none ${
                     turmaSelecionada == t.id ? 'text-purple-400 bg-white/5' : 'text-gray-300'
                   }`}
@@ -220,12 +205,9 @@ export default function PlayerPage() {
         {/* Lado Esquerdo: Player */}
         <div className="lg:w-[360px] flex flex-col gap-4 shrink-0">
           <div className="flex-1 bg-white/[0.03] border border-white/[0.08] rounded-2xl flex flex-col items-center justify-center p-5 text-center backdrop-blur-md">
-            <div className={`w-32 h-32 md:w-36 md:h-36 rounded-full overflow-hidden border-[6px] border-white/5 mb-4 shrink-0 ${isPlaying ? 'animate-spin-slow ring-4 ring-purple-500/5' : ''}`}>
-              {videoId ? (
-                <img src={`https://img.youtube.com/vi/${videoId}/mqdefault.jpg`} className="w-full h-full object-cover scale-110" alt="Capa" />
-              ) : (
-                <div className="w-full h-full bg-zinc-900 flex items-center justify-center"><Music className="w-9 h-9 text-white/5" /></div>
-              )}
+            <div className="relative w-full min-w-[200px] h-[200px] shrink-0 mb-4 rounded-xl bg-black overflow-hidden">
+              <div ref={hostRef} className="w-full h-full" />
+              {!musicaAtual && <div className="absolute inset-0 bg-zinc-900 flex items-center justify-center"><Music className="w-9 h-9 text-white/10" /></div>}
             </div>
 
             <div className="space-y-2 mb-4 w-full px-4 text-white">
@@ -235,6 +217,9 @@ export default function PlayerPage() {
               </h1>
             </div>
 
+            {notice && <p role="status" className="mb-3 text-xs text-amber-300">{notice}</p>}
+            {!ready && <button type="button" onClick={() => { setNotice(""); reconnect(); }} className="mb-3 text-xs font-bold text-purple-400 hover:text-white">Reconectar YouTube</button>}
+            {isPlaying && !playing && musicaAtual && <p className="mb-2 text-[10px] text-gray-400">{advancing ? "Avançando…" : "Carregando reprodução…"}</p>}
             {/* Progresso */}
             <div className="w-full px-3 mb-5 space-y-2">
               <div className="flex justify-between text-[10px] font-black tracking-widest text-gray-500 uppercase">
@@ -250,10 +235,10 @@ export default function PlayerPage() {
             </div>
 
             <div className="flex items-center gap-4">
-              <button onClick={() => setIsPlaying(!isPlaying)} className="w-11 h-11 bg-white text-black rounded-full flex items-center justify-center hover:scale-105 transition-all shadow-xl active:scale-95">
+              <button onClick={togglePlayback} disabled={!musicaAtual || advancing || !ready} aria-label={isPlaying ? "Pausar" : "Reproduzir"} className="w-11 h-11 bg-white text-black rounded-full flex items-center justify-center hover:scale-105 transition-all shadow-xl active:scale-95">
                 {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current ml-1" />}
               </button>
-              <button onClick={proximaMusica} className="w-11 h-11 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-white/10 transition-all">
+              <button onClick={skipCurrent} disabled={!musicaAtual || advancing} aria-label="Próxima faixa" className="w-11 h-11 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-white/10 transition-all">
                 <SkipForward className="w-4 h-4 text-white" />
               </button>
             </div>
@@ -262,7 +247,7 @@ export default function PlayerPage() {
 
         {/* Lado Direito: Listas */}
         <div className="flex-1 flex flex-col gap-4 min-h-0">
-          <section className="flex-[2] bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex flex-col min-h-0">
+          <section className="min-h-[180px] flex-[2] bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex flex-col min-h-0">
             <div className="flex items-center gap-2 mb-3 shrink-0"><ListMusic className="w-4 h-4 text-purple-400" /><h2 className="text-[10px] font-black uppercase tracking-widest text-gray-400">Próximas na Fila</h2></div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
               {proximasMusicas.map((m, idx) => (
@@ -276,7 +261,7 @@ export default function PlayerPage() {
             </div>
           </section>
 
-          <section className="flex-1 bg-black/40 border border-white/5 rounded-2xl p-4 flex flex-col min-h-0">
+          <section className="min-h-[120px] flex-1 bg-black/40 border border-white/5 rounded-2xl p-4 flex flex-col min-h-0">
             <div className="flex items-center gap-2 mb-3 shrink-0 opacity-40"><History className="w-4 h-4" /><h2 className="text-[10px] font-black uppercase tracking-widest text-gray-500">Histórico</h2></div>
             <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar opacity-30">
               {historico.map((m) => (
@@ -290,13 +275,10 @@ export default function PlayerPage() {
         </div>
       </main>
 
-      <div id="youtube-player" className="hidden"></div>
       
       <style jsx global>{`
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); border-radius: 10px; }
-        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .animate-spin-slow { animation: spin-slow 12s linear infinite; }
       `}</style>
     </div>
   );

@@ -87,15 +87,11 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider text-gray-500">
-                  <Lock className="h-3 w-3 text-purple-400" /> Senha
-                </label>
-                <Link href="/esqueci-senha" className="text-[10px] font-bold text-purple-400 transition hover:text-purple-300">
-                  Esqueci minha senha
-                </Link>
-              </div>
+              <label htmlFor="login-password" className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider text-gray-500">
+                <Lock className="h-3 w-3 text-purple-400" /> Senha
+              </label>
               <input
+                id="login-password"
                 type="password"
                 required
                 autoComplete="current-password"
@@ -104,6 +100,11 @@ export default function LoginPage() {
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
               />
+              <div className="flex justify-end pt-1">
+                <Link href="/esqueci-senha" className="text-[10px] font-bold text-purple-400 transition hover:text-purple-300">
+                  Esqueci minha senha
+                </Link>
+              </div>
             </div>
 
             <button

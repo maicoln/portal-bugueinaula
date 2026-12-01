@@ -51,3 +51,14 @@
 - A visualização do conteúdo exibe a semana e renderiza o código em bloco monoespaçado.
 - Adicionada migração SQL `20260903_contents_week_and_source_code.sql` para os novos campos da tabela `contents`.
 - `/perfil` incluído entre as rotas protegidas pelo Proxy do Next.js.
+
+## v6 — Jukebox e tela de login
+
+- O player mantém um único iframe do YouTube e aguarda a API ficar pronta. A troca de faixas usa `loadVideoById` durante a reprodução e `cueVideoById` quando pausada.
+- Fim da faixa e avanço manual preservam a intenção de reprodução; eventos repetidos e atualizações Realtime com o mesmo pedido não reiniciam o vídeo.
+- Links inválidos, erros de vídeo indisponível/restrito e travamento sem progresso por 30 segundos (quando há intenção de tocar e conexão aparente) avançam a fila com aviso. Bloqueio de autoplay, falta de conexão e erros gerais pausam e exibem orientação.
+- Fila consultada explicitamente após cada avanço, com proteção contra consultas antigas e avanço simultâneo; atualização periódica de 10 segundos complementa o Realtime.
+- O player respeita a turma recebida na URL quando disponível. O iframe agora fica visível (mínimo de 200 × 200 px) no lugar da capa giratória, com controles nativos.
+- O link **Esqueci minha senha** foi movido para baixo do input, alinhado à direita; fluxo de autenticação preservado.
+- Sem novas dependências, variáveis de ambiente ou migrações da v6. A tabela existente continua usando `pendente` e `tocada`: faixas ignoradas também saem da fila como `tocada`, tal como no avanço manual, e aparecem no histórico atual. A v5 ainda exige sua migração de conteúdos, se não aplicada anteriormente.
+- Testes locais: `node --test tests/jukebox.test.cjs` (requer TypeScript instalado). Simulação de API, não teste de integração real.
